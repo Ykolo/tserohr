@@ -5,7 +5,9 @@
  * compte, depuis n'importe quel appareil, à télécharger puis partager (vers
  * JW Library, pour restaurer) ou à supprimer.
  */
-import { Download, Trash2 } from 'lucide-react-native';
+import {
+  ChevronDown, Download, FileInput, Save, Share2, StickyNote, Trash2, type LucideIcon,
+} from 'lucide-react-native';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import type { ErrorView } from '../errors';
@@ -14,11 +16,11 @@ import type { HistoryEntry } from '../history';
 import { color, font, space } from '../theme';
 import { Card, ErrorNotice, IconButton, SecondaryButton } from './kit';
 
-function Action({ label, onPress, disabled, quiet }: {
+function Action({ label, icon: Icon, onPress, disabled }: {
   label: string;
+  icon: LucideIcon;
   onPress: () => void;
   disabled: boolean;
-  quiet?: boolean;
 }) {
   return (
     <Pressable
@@ -27,9 +29,10 @@ function Action({ label, onPress, disabled, quiet }: {
       disabled={disabled}
       hitSlop={8}
       onPress={onPress}
-      style={({ pressed }) => [pressed && styles.actionPressed, disabled && styles.actionDisabled]}
+      style={({ pressed }) => [styles.iconText, pressed && styles.actionPressed, disabled && styles.actionDisabled]}
     >
-      <Text style={[styles.action, quiet && styles.actionQuiet]}>{label}</Text>
+      <Icon size={16} color={color.accent} />
+      <Text style={styles.action}>{label}</Text>
     </Pressable>
   );
 }
@@ -50,7 +53,10 @@ function Entry({ entry, stored, busy, onSave, onShare, remote }: {
       </View>
       <Text style={styles.entrySources}>{entry.sources}</Text>
       <View style={styles.entryStats}>
-        <Text style={styles.entryItems}>{fmt.count(entry.notes)} {entry.notes > 1 ? 'notes' : 'note'}</Text>
+        <View style={styles.iconText}>
+          <StickyNote size={14} color={color.inkSoft} />
+          <Text style={styles.entryItems}>{fmt.count(entry.notes)} {entry.notes > 1 ? 'notes' : 'note'}</Text>
+        </View>
         <Text style={styles.entrySize}>{fmt.size(entry.size)}</Text>
       </View>
       {remote && entry.remoteId ? (
@@ -61,7 +67,7 @@ function Entry({ entry, stored, busy, onSave, onShare, remote }: {
             onPress={() => remote.onDownload(entry)}
             disabled={busy}
           />
-          <Action label="Utiliser comme A" onPress={() => remote.onPromote(entry)} disabled={busy} />
+          <Action icon={FileInput} label="Utiliser comme A" onPress={() => remote.onPromote(entry)} disabled={busy} />
           <IconButton
             label={`Supprimer ${entry.name}`}
             icon={<Trash2 size={20} color={color.faint} />}
@@ -71,8 +77,8 @@ function Entry({ entry, stored, busy, onSave, onShare, remote }: {
         </View>
       ) : stored ? (
         <View style={styles.actions}>
-          <Action label="Enregistrer" onPress={onSave} disabled={busy} />
-          <Action label="Partager" onPress={onShare} disabled={busy} />
+          <Action icon={Save} label="Enregistrer" onPress={onSave} disabled={busy} />
+          <Action icon={Share2} label="Partager" onPress={onShare} disabled={busy} />
         </View>
       ) : (
         <Text style={styles.gone}>Fichier non conservé</Text>
@@ -148,14 +154,15 @@ export function HistoryScreen({
       ) : (
         <Text style={styles.empty}>
           {remote
-            ? 'Aucune fusion dans ton compte pour l’instant. Les prochaines y seront enregistrées.'
-            : 'Aucune fusion pour l’instant. Les fichiers produits apparaîtront ici.'}
+            ? 'Aucune fusion dans ton compte pour l’instant.'
+            : 'Aucune fusion pour l’instant.'}
         </Text>
       )}
       ListFooterComponent={remote?.hasMore ? (
         <View style={styles.more}>
           <SecondaryButton
-            label={remote.loadingMore ? 'Chargement…' : 'Afficher les plus anciennes'}
+            icon={ChevronDown}
+            label={remote.loadingMore ? 'Chargement…' : 'Voir plus'}
             onPress={remote.onMore}
             disabled={remote.loadingMore || busy}
           />
@@ -194,7 +201,7 @@ const styles = StyleSheet.create({
     color: color.accent,
     textDecorationLine: 'underline',
   },
-  actionQuiet: { fontFamily: font.sansMedium, color: color.faint },
+  iconText: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   actionPressed: { opacity: 0.6 },
   actionDisabled: { opacity: 0.5 },
   gone: { marginTop: 4, fontFamily: font.sans, fontSize: 13, color: color.fainter },

@@ -9,7 +9,7 @@
  */
 'use client';
 
-import { Check, LogOut } from 'lucide-react';
+import { Check, Cloud, CloudOff, LogOut, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { describeAuthError } from '@core/auth-errors';
@@ -58,12 +58,13 @@ export function MyAccountScreen({ email, busy, onSignOut, onDeleted, consented, 
         {consented && <WithdrawConsent busy={busy} onWithdraw={onWithdraw} />}
 
         <section className={`${s.accountSection} ${s.accountSectionDanger}`} aria-labelledby="delete-zone-title">
-          <h2 id="delete-zone-title" className={s.sectionTitle}>Supprimer mon compte</h2>
+          <h2 id="delete-zone-title" className={`${s.sectionTitle} ${s.withIcon}`}>
+            <Trash2 size={18} aria-hidden />Supprimer mon compte
+          </h2>
           <p className={s.sectionText}>
-            Efface le compte, les sauvegardes déposées et les fusions enregistrées. C’est définitif ; un e-mail te
-            le confirmera.
+            Efface le compte, ses sauvegardes et ses fusions. Définitif.
           </p>
-          <DangerButton label="Supprimer mon compte" onClick={() => setConfirming(true)} disabled={busy} />
+          <DangerButton icon={Trash2} label="Supprimer" onClick={() => setConfirming(true)} disabled={busy} />
         </section>
       </div>
 
@@ -100,24 +101,26 @@ function WithdrawConsent({ busy, onWithdraw }: { busy: boolean; onWithdraw: () =
   return (
     <section className={s.accountSection} aria-labelledby="consent-title">
       <div className={s.sectionHead}>
-        <h2 id="consent-title" className={s.sectionTitle}>Fichiers gardés dans le compte</h2>
+        <h2 id="consent-title" className={`${s.sectionTitle} ${s.withIcon}`}>
+          <Cloud size={18} aria-hidden />Fichiers dans le compte
+        </h2>
         <span className={s.badgeOn}><Check size={13} strokeWidth={2.6} aria-hidden />Activé</span>
       </div>
       <p className={s.sectionText}>
-        Tes sauvegardes et tes fusions sont stockées dans ton compte, pour les retrouver sur tes autres appareils.
-        Retirer ton accord les efface toutes du serveur ; le compte, lui, reste.
+        Retirer ton accord efface tes sauvegardes et tes fusions du serveur. Le compte reste.
       </p>
       {asking ? (
         <>
           <DangerButton
-            label={working ? 'Effacement…' : 'Retirer et effacer mes fichiers'}
+            icon={Trash2}
+            label={working ? 'Effacement…' : 'Retirer et tout effacer'}
             onClick={() => void confirm()}
             disabled={busy || working}
           />
           <TextButton label="Annuler" onClick={() => setAsking(false)} disabled={working} />
         </>
       ) : (
-        <SecondaryButton label="Retirer mon accord" onClick={() => setAsking(true)} disabled={busy} />
+        <SecondaryButton icon={CloudOff} label="Retirer mon accord" onClick={() => setAsking(true)} disabled={busy} />
       )}
       {error && <ErrorNotice error={error} onDismiss={() => setError(null)} />}
     </section>
@@ -176,19 +179,20 @@ function DeleteDialog({ email, onCancel, onDeleted }: {
         <h2 id="delete-title" className={s.dialogTitle}>Supprimer ton compte ?</h2>
         <div id="delete-desc">
           <p className={s.lead}>
-            Le compte <strong className={s.deleteEmail}>{email}</strong> sera supprimé, avec tout ce qu’il garde sur le serveur :
+            Seront effacés du serveur, définitivement :
           </p>
           <ul className={s.deleteList}>
-            <li>les sauvegardes déposées dans les emplacements A et B ;</li>
-            <li>toutes les fusions enregistrées dans l’historique du compte.</li>
+            <li>le compte <strong className={s.deleteEmail}>{email}</strong> ;</li>
+            <li>les sauvegardes A et B ;</li>
+            <li>l’historique des fusions.</li>
           </ul>
           <p className={s.deleteNote}>
-            Les fichiers déjà enregistrés sur tes appareils ne sont pas touchés. La suppression est définitive.
+            Les fichiers sur tes appareils ne sont pas touchés.
           </p>
         </div>
 
         <PasswordField
-          label="Mot de passe, pour confirmer"
+          label="Mot de passe"
           name="delete-password"
           autoComplete="current-password"
           required
@@ -202,6 +206,7 @@ function DeleteDialog({ email, onCancel, onDeleted }: {
 
         <DangerButton
           type="submit"
+          icon={Trash2}
           label={busy ? 'Suppression…' : 'Supprimer définitivement'}
           disabled={busy || !password}
         />

@@ -7,7 +7,7 @@
  */
 'use client';
 
-import { Download, Trash2 } from 'lucide-react';
+import { ChevronDown, Download, FileInput, StickyNote, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import type { MergeDto } from '@core/cloud/types';
@@ -58,7 +58,9 @@ function Entry({ name, date, sources, notes, size, action }: {
       </div>
       {sources && <p className={s.meta}>{sources}</p>}
       <div className={s.entryStats}>
-        <span className={s.entryItems}>{fmt.count(notes)} {notes > 1 ? 'notes' : 'note'}</span>
+        <span className={`${s.entryItems} ${s.withIcon}`}>
+          <StickyNote size={14} aria-hidden />{fmt.count(notes)} {notes > 1 ? 'notes' : 'note'}
+        </span>
         <span className={s.entrySize}>{fmt.size(size)}</span>
         {action}
       </div>
@@ -76,8 +78,8 @@ function RemoteEntry({ merge, onDownload, onDelete, onPromote }: {
   const [confirming, setConfirming] = useState(false);
   const action = confirming ? (
     <span className={s.entryActions}>
-      <button type="button" className={`${s.entryAction} ${s.entryDanger}`} onClick={onDelete}>
-        Confirmer la suppression
+      <button type="button" className={`${s.entryAction} ${s.entryDanger} ${s.withIcon}`} onClick={onDelete}>
+        <Trash2 size={16} aria-hidden />Supprimer
       </button>
       <button type="button" className={s.entryAction} onClick={() => setConfirming(false)}>Annuler</button>
     </span>
@@ -92,11 +94,11 @@ function RemoteEntry({ merge, onDownload, onDelete, onPromote }: {
       />
       <button
         type="button"
-        className={s.entryAction}
-        aria-label={`Utiliser ${merge.fileName} comme nouveau A`}
+        className={`${s.entryAction} ${s.withIcon}`}
+        aria-label={`Vers A : utiliser ${merge.fileName} comme fichier A`}
         onClick={onPromote}
       >
-        Utiliser comme A
+        <FileInput size={16} aria-hidden />Vers A
       </button>
       <IconButton
         label={`Supprimer ${merge.fileName}`}
@@ -133,7 +135,7 @@ export function HistoryScreen({ entries, stored, error, onDismissError, onDownlo
         remote.items === null ? (
           <p className={s.historyLoading}><Spinner /> Chargement de l’historique…</p>
         ) : remote.items.length === 0 ? (
-          <p className={s.empty}>Aucune fusion dans ton compte pour l’instant. Les prochaines y seront enregistrées.</p>
+          <p className={s.empty}>Aucune fusion dans ton compte pour l’instant.</p>
         ) : (
           <>
             <ul className={s.entries}>
@@ -151,7 +153,8 @@ export function HistoryScreen({ entries, stored, error, onDismissError, onDownlo
             {remote.hasMore && (
               <div className={s.historyMore}>
                 <SecondaryButton
-                  label={remote.loadingMore ? 'Chargement…' : 'Afficher les plus anciennes'}
+                  label={remote.loadingMore ? 'Chargement…' : 'Voir plus'}
+                  icon={ChevronDown}
                   onClick={remote.onMore}
                   disabled={remote.loadingMore}
                 />
@@ -160,7 +163,7 @@ export function HistoryScreen({ entries, stored, error, onDismissError, onDownlo
           </>
         )
       ) : entries.length === 0 ? (
-        <p className={s.empty}>Aucune fusion pour l’instant. Les fichiers produits apparaîtront ici.</p>
+        <p className={s.empty}>Aucune fusion pour l’instant.</p>
       ) : (
         <ul className={s.entries}>
           {entries.map((entry) => (

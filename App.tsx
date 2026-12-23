@@ -439,14 +439,12 @@ function Tserohr() {
   }, []);
 
   const cloudLine = (slot: Slot): CloudLine | null => {
-    if (uploading[slot]) return { text: 'Envoi vers le compte…' };
+    if (uploading[slot]) return { text: 'Envoi…', sending: true };
     const dto = remote[slot];
     if (!dto) return null;
-    const from = dto.uploadedFrom ? `Déposé depuis ${dto.uploadedFrom}` : 'Dans le compte';
-    const text = `${from} · ${fmt.timeAgo(dto.createdAt)}`;
     // Le fichier choisi était déjà là : rien n'a été renvoyé (YKO-51).
-    const known = alreadyThere.current.has(dto.id) ? `Déjà dans ton compte · ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
-    return { text: known, onRemove: () => void removeRemote(slot) };
+    const from = alreadyThere.current.has(dto.id) ? 'Déjà dans le compte' : dto.uploadedFrom ?? 'Dans le compte';
+    return { text: `${from} · ${fmt.timeAgo(dto.createdAt)}`, onRemove: () => void removeRemote(slot) };
   };
 
   const replace = useCallback(() => {

@@ -1,6 +1,9 @@
 /** Écran 1 — Accueil : choisir deux fichiers, régler les doublons, fusionner. */
 'use client';
 
+import {
+  Bookmark, Cloud, FilePlus, Highlighter, Merge, RefreshCw, ShieldCheck, StickyNote, Trash2, type LucideIcon,
+} from 'lucide-react';
 import { useRef, useState, type DragEvent } from 'react';
 
 import type { BackupInfo } from '@core/backup-info';
@@ -10,7 +13,7 @@ import { CONSENT_DETAIL, CONSENT_LABEL } from '@core/legal';
 import type { ConflictStrategy } from '@core/merge';
 
 import {
-  Card, DashedButton, ErrorNotice, Eyebrow, PlusRule, PrimaryButton, ProgressBar, Segmented, Spinner,
+  Card, DashedButton, ErrorNotice, Eyebrow, IconButton, PlusRule, PrimaryButton, ProgressBar, Segmented, Spinner,
   TextButton,
 } from './kit';
 import s from './screens.module.css';
@@ -24,10 +27,16 @@ const STRATEGIES = [
 
 /** Ce que le compte sait d'un emplacement, affiché sous sa carte. */
 export interface CloudLine {
-  /** « Déposé depuis Chrome sur Windows · il y a 2 h », « Envoi vers le compte… ». */
+  /** « Chrome sur Windows · il y a 2 h », « Envoi 42 % ». */
   text: string;
+  /** Un envoi est en cours : la roue remplace le nuage. */
+  sending?: boolean;
   /** Présent quand l'emplacement est occupé dans le compte : le vider. */
   onRemove?: () => void;
+}
+
+function Stat({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return <span className={`${s.meta} ${s.withIcon}`}><Icon size={14} aria-hidden />{children}</span>;
 }
 
 function FileSlot({ label, info, onFile, disabled, step, cloud }: {
@@ -87,8 +96,8 @@ function FileSlot({ label, info, onFile, disabled, step, cloud }: {
           {...drop}
         >
           <Eyebrow tone="faint">{label}</Eyebrow>
-          <span className={s.slotName}>Choisir un fichier</span>
-          <span className={s.meta}>Une sauvegarde .jwlibrary — ou déposez-la ici</span>
+          <span className={`${s.slotName} ${s.withIcon}`}><FilePlus size={18} aria-hidden />Choisir un fichier</span>
+          <span className={s.meta}>.jwlibrary, à choisir ou à déposer ici</span>
         </button>
       </>
     );
@@ -105,9 +114,9 @@ function FileSlot({ label, info, onFile, disabled, step, cloud }: {
       <span className={s.slotName}>{info.name}</span>
       {info.counts ? (
         <span className={s.slotStats}>
-          <span className={s.meta}>{fmt.count(info.counts.notes)} notes</span>
-          <span className={s.meta}>{fmt.count(info.counts.highlights)} surlignages</span>
-          <span className={s.meta}>{fmt.count(info.counts.bookmarks)} favoris</span>
+          <Stat icon={StickyNote}>{`${fmt.count(info.counts.notes)} notes`}</Stat>
+          <Stat icon={Highlighter}>{`${fmt.count(info.counts.highlights)} surlignages`}</Stat>
+          <Stat icon={Bookmark}>{`${fmt.count(info.counts.bookmarks)} favoris`}</Stat>
         </span>
       ) : (
         <span className={s.slotLoading}>
@@ -121,11 +130,19 @@ function FileSlot({ label, info, onFile, disabled, step, cloud }: {
   // Hors du bouton de la carte : un bouton ne peut pas en contenir un autre.
   const cloudRow = cloud && (
     <div className={s.cloudRow}>
-      <span className={s.cloudText}>{cloud.text}</span>
+      <span className={`${s.cloudText} ${s.withIcon}`}>
+        {cloud.sending ? <Spinner /> : <Cloud size={14} aria-label="Dans le compte" />}
+        {cloud.text}
+      </span>
       {cloud.onRemove && (
-        <button type="button" className={s.accountLink} onClick={cloud.onRemove} disabled={disabled}>
-          Retirer du compte
-        </button>
+        <IconButton
+          label={`Supprimer le ${label.toLowerCase().replace(/[ab]$/, (c) => c.toUpperCase())} du compte`}
+          tip="Supprimer du compte"
+          tone="danger"
+          icon={<Trash2 size={18} aria-hidden />}
+          onClick={cloud.onRemove}
+          disabled={disabled}
+        />
       )}
     </div>
   );
@@ -222,11 +239,11 @@ export function HomeScreen({
           />
           {ready && (replacing ? (
             <div className={s.replaceHint}>
-              <p className={s.hint}>Cliquez sur la carte du fichier à remplacer, ou déposez-y le nouveau.</p>
+              <p className={s.hint}>Clique sur la carte à remplacer.</p>
               <TextButton label="Annuler" onClick={() => setReplacing(false)} />
             </div>
           ) : (
-            <DashedButton label="Remplacer un fichier" onClick={() => setReplacing(true)} disabled={busy} />
+            <DashedButton icon={RefreshCw} label="Remplacer un fichier" onClick={() => setReplacing(true)} disabled={busy} />
           ))}
         </div>
 
@@ -238,7 +255,7 @@ export function HomeScreen({
               onChange={(e) => sync.onKeepChange(e.target.checked)}
               disabled={busy}
             />
-            <span>Garder aussi dans le compte les fichiers choisis</span>
+            <span className={s.withIcon}><Cloud size={16} aria-hidden />Garder dans le compte</span>
           </label>
         )}
         {sync?.consent === 'missing' && (
@@ -254,10 +271,11 @@ export function HomeScreen({
           </label>
         )}
 
-        <p className={s.privacy}>
+        <p className={`${s.privacy} ${s.withIcon}`}>
+          <ShieldCheck size={16} aria-hidden />
           {sync?.consent === 'given'
-            ?'Les sauvegardes sont lues et fusionnées dans ce navigateur. Celles gardées dans le compte y sont aussi déposées, pour les retrouver sur tes autres appareils.'
-            : 'Les sauvegardes sont lues et fusionnées dans ce navigateur : elles ne sont envoyées nulle part.'}
+            ? 'Fusion faite dans ce navigateur. Seuls les fichiers gardés dans le compte sont envoyés.'
+            : 'Tout reste dans ce navigateur : rien n’est envoyé.'}
         </p>
       </div>
 
@@ -273,8 +291,8 @@ export function HomeScreen({
           />
           <p className={s.hint}>
             {strategy === 'keep-both'
-              ? 'Une note modifiée des deux côtés garde sa version récente, l’ancienne est ajoutée en annexe.'
-              : 'Une note modifiée des deux côtés ne garde que sa version la plus récente.'}
+              ? 'Garde la note récente, l’ancienne en annexe.'
+              : 'Garde seulement la note la plus récente.'}
           </p>
         </div>
 
@@ -288,6 +306,7 @@ export function HomeScreen({
         )}
 
         <PrimaryButton
+          icon={Merge}
           label={busy && progress ? 'Fusion en cours…' : 'Fusionner'}
           onClick={onMerge}
           disabled={!ready || busy}

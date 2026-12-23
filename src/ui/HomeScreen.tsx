@@ -1,4 +1,7 @@
 /** Écran 1 — Accueil : choisir deux fichiers, régler les doublons, fusionner. */
+import {
+  Bookmark, Cloud, FilePlus, Highlighter, Merge, RefreshCw, StickyNote, Trash2, type LucideIcon,
+} from 'lucide-react-native';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { BackupInfo } from '../backup-info';
@@ -9,7 +12,7 @@ import type { ConflictStrategy } from '../merge';
 import * as fmt from '../format';
 import { color, font, radius, space } from '../theme';
 import {
-  Card, DashedButton, ErrorNotice, Eyebrow, PlusRule, PrimaryButton, ProgressBar, Segmented, TextLink,
+  Card, DashedButton, ErrorNotice, Eyebrow, IconButton, PlusRule, PrimaryButton, ProgressBar, Segmented, TextLink,
 } from './kit';
 import { LegalLinks, openLegalPage } from './LegalLinks';
 
@@ -20,10 +23,21 @@ const STRATEGIES = [
 
 /** Ce que le compte sait d'un emplacement, affiché sous sa carte. */
 export interface CloudLine {
-  /** « Déposé depuis iPhone · il y a 2 h », « Envoi vers le compte… ». */
+  /** « iPhone · il y a 2 h », « Envoi… ». */
   text: string;
+  /** Un envoi est en cours : la roue remplace le nuage. */
+  sending?: boolean;
   /** Présent quand l'emplacement est occupé dans le compte : le vider. */
   onRemove?: () => void;
+}
+
+function Stat({ icon: Icon, children }: { icon: LucideIcon; children: string }) {
+  return (
+    <View style={[styles.iconText, styles.stat]}>
+      <Icon size={14} color={color.muted} />
+      <Text style={styles.meta}>{children}</Text>
+    </View>
+  );
 }
 
 function FileSlot({ label, info, onPress, disabled, step, cloud }: {
@@ -41,8 +55,20 @@ function FileSlot({ label, info, onPress, disabled, step, cloud }: {
     <View>
       {slot}
       <View style={styles.cloudRow}>
-        <Text style={styles.cloudText}>{cloud.text}</Text>
-        {cloud.onRemove && <TextLink small label="Retirer du compte" onPress={cloud.onRemove} disabled={disabled} />}
+        <View style={[styles.iconText, styles.cloudLabel]}>
+          {cloud.sending
+            ? <ActivityIndicator size="small" color={color.accent} />
+            : <Cloud size={14} color={color.faint} />}
+          <Text style={styles.cloudText}>{cloud.text}</Text>
+        </View>
+        {cloud.onRemove && (
+          <IconButton
+            label={`Supprimer du compte — ${label}`}
+            icon={<Trash2 size={18} color={color.danger} />}
+            onPress={cloud.onRemove}
+            disabled={disabled}
+          />
+        )}
       </View>
     </View>
   );
@@ -65,8 +91,11 @@ function FileSlotCard({ label, info, onPress, disabled, step }: {
         style={({ pressed }) => [styles.emptySlot, pressed && styles.emptySlotPressed, disabled && styles.dim]}
       >
         <Eyebrow tone={color.faint}>{label}</Eyebrow>
-        <Text style={styles.emptyTitle}>Choisir un fichier</Text>
-        <Text style={styles.meta}>Une sauvegarde .jwlibrary</Text>
+        <View style={styles.iconText}>
+          <FilePlus size={18} color={color.ink} />
+          <Text style={styles.emptyTitle}>Choisir un fichier</Text>
+        </View>
+        <Text style={styles.meta}>Sauvegarde .jwlibrary</Text>
       </Pressable>
     );
   }
@@ -82,9 +111,9 @@ function FileSlotCard({ label, info, onPress, disabled, step }: {
       <Text style={styles.slotName} numberOfLines={2}>{info.name}</Text>
       {info.counts ? (
         <View style={styles.slotStats}>
-          <Text style={[styles.meta, styles.stat]}>{fmt.count(info.counts.notes)} notes</Text>
-          <Text style={[styles.meta, styles.stat]}>{fmt.count(info.counts.highlights)} surlignages</Text>
-          <Text style={[styles.meta, styles.stat]}>{fmt.count(info.counts.bookmarks)} favoris</Text>
+          <Stat icon={StickyNote}>{`${fmt.count(info.counts.notes)} notes`}</Stat>
+          <Stat icon={Highlighter}>{`${fmt.count(info.counts.highlights)} surlignages`}</Stat>
+          <Stat icon={Bookmark}>{`${fmt.count(info.counts.bookmarks)} favoris`}</Stat>
         </View>
       ) : (
         <View style={styles.slotLoading}>
@@ -180,7 +209,7 @@ export function HomeScreen({
             cloud={sync?.lines.b}
           />
           {ready && (
-            <DashedButton label="Remplacer un fichier" onPress={onReplace} disabled={busy} />
+            <DashedButton icon={RefreshCw} label="Remplacer un fichier" onPress={onReplace} disabled={busy} />
           )}
         </View>
 
@@ -195,7 +224,8 @@ export function HomeScreen({
             <View style={[styles.box, sync.keepInAccount && styles.boxOn]}>
               {sync.keepInAccount && <Text style={styles.boxMark}>✓</Text>}
             </View>
-            <Text style={styles.keepLabel}>Garder aussi dans le compte les fichiers choisis</Text>
+            <Cloud size={16} color={color.inkSoft} />
+            <Text style={styles.keepLabel}>Garder dans le compte</Text>
           </Pressable>
         )}
         {sync?.consent === 'missing' && (
@@ -232,8 +262,8 @@ export function HomeScreen({
           />
           <Text style={styles.hint}>
             {strategy === 'keep-both'
-              ? 'Une note modifiée des deux côtés garde sa version récente, l’ancienne est ajoutée en annexe.'
-              : 'Une note modifiée des deux côtés ne garde que sa version la plus récente.'}
+              ? 'Garde la note récente, l’ancienne en annexe.'
+              : 'Garde seulement la note la plus récente.'}
           </Text>
         </View>
 
@@ -249,6 +279,7 @@ export function HomeScreen({
         )}
 
         <PrimaryButton
+          icon={Merge}
           label={busy ? 'Fusion en cours…' : 'Fusionner'}
           onPress={onMerge}
           disabled={!ready || busy}
@@ -316,6 +347,8 @@ const styles = StyleSheet.create({
     paddingTop: 6,
     paddingHorizontal: 4,
   },
+  iconText: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cloudLabel: { flexShrink: 1 },
   cloudText: { flexShrink: 1, fontFamily: font.sans, fontSize: 12, lineHeight: 17, color: color.faint },
 
   keep: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 18 },

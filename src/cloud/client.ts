@@ -34,6 +34,9 @@ import type {
 /** Ce que le client retient d'une sauvegarde lue (`inspectBackup`) pour la déposer. */
 export type BackupMeta = Pick<BackupInfo, 'name' | 'deviceName' | 'createdAt' | 'counts'>;
 
+/** Avancement d'un envoi vers le stockage, de 0 à 1. */
+export type OnUploadProgress = (ratio: number) => void;
+
 /** Un fichier à envoyer : `Blob` dans le navigateur, octets ailleurs. */
 export type FileBody = Blob | Uint8Array;
 
@@ -52,6 +55,7 @@ export interface CloudClient {
    */
   uploadBackup(
     slot: Slot, info: BackupMeta | PromiseLike<BackupMeta>, body: FileBody, sha256: string,
+    onProgress?: OnUploadProgress,
   ): Promise<UploadedBackup>;
   /** Récupère le contenu d'une sauvegarde déposée. */
   downloadBackup(backup: BackupDto): Promise<Uint8Array>;
@@ -59,7 +63,7 @@ export interface CloudClient {
    * Enregistre une fusion dans l'historique et libère les emplacements
    * consommés, sauf ceux où une autre sauvegarde a été déposée entre-temps.
    */
-  saveMerge(file: FileBody, meta: MergeMeta, sha256: string): Promise<SavedMerge>;
+  saveMerge(file: FileBody, meta: MergeMeta, sha256: string, onProgress?: OnUploadProgress): Promise<SavedMerge>;
   /** Une page de l'historique ; `next` se repasse tel quel pour la suivante. */
   merges(cursor?: string): Promise<MergePage>;
   /** Lien de téléchargement de 5 minutes, sous le nom du fichier. */
@@ -83,6 +87,16 @@ export interface CloudClientOptions {
   baseUrl: string;
   /** Le `fetch` de la plateforme ; seule cette forme d'appel est utilisée. */
   fetch: (url: string, init?: RequestInit) => Promise<Response>;
+  /**
+   * Envoi d'un fichier vers une URL présignée, en signalant l'avancement :
+   * `fetch` ne le donne pas. Sans lui, l'envoi passe par `fetch`, sans avancement.
+   */
+  put?: (url: string, body: FileBody, onProgress?: OnUploadProgress) => Promise<Response>;
+  /**
+   * Durée de chaque requête aboutie, pour distinguer dans le journal le
+   * transfert du fichier (`PUT stockage`) des réponses du serveur.
+   */
+  onTiming?: (what: string, ms: number) => void;
   /**
    * En-têtes ajoutés aux appels de l'API, relus à chaque requête : l'app y
    * met `Cookie`, que la session peut avoir renouvelé entre deux appels.
@@ -176,6 +190,7 @@ export function createCloudClient(opts: CloudClientOptions): CloudClient {
     const headers: Record<string, string> = { ...(await opts.headers?.()) };
     if (body !== undefined) headers['content-type'] = 'application/json';
     let res: Response;
+    const start = Date.now();
     try {
       res = await opts.fetch(`${base}${path}`, {
         method,
@@ -186,38 +201,45 @@ export function createCloudClient(opts: CloudClientOptions): CloudClient {
     } catch (err) {
       throw networkError(what, err);
     }
+    opts.onTiming?.(`${what} → ${res.status}`, Date.now() - start);
     if (!res.ok) throw await httpError(what, res);
     return (res.status === 204 ? undefined : await res.json()) as T;
   }
 
   /** Appel direct à R2 sur une URL présignée : sans session. */
-  async function storage(method: 'PUT' | 'GET', url: string, body?: FileBody): Promise<Response> {
+  async function storage(
+    method: 'PUT' | 'GET', url: string, body?: FileBody, onProgress?: OnUploadProgress,
+  ): Promise<Response> {
     const what = `${method} stockage`;
     let res: Response;
+    const start = Date.now();
     try {
-      res = await opts.fetch(url, { method, body: body as BodyInit | undefined, credentials: 'omit' });
+      res = method === 'PUT' && body && opts.put
+        ? await opts.put(url, body, onProgress)
+        : await opts.fetch(url, { method, body: body as BodyInit | undefined, credentials: 'omit' });
     } catch (err) {
       throw networkError(what, err);
     }
+    opts.onTiming?.(`${what}${body ? ` (${sizeOf(body)} octets)` : ''} → ${res.status}`, Date.now() - start);
     if (!res.ok) throw await httpError(what, res);
     return res;
   }
 
-  async function upload(kind: UploadKind, body: FileBody, sha256: string): Promise<string> {
+  async function upload(kind: UploadKind, body: FileBody, sha256: string, onProgress?: OnUploadProgress): Promise<string> {
     const ticket = await call<UploadTicket>('POST', '/api/uploads', { kind, size: sizeOf(body), sha256 });
-    await storage('PUT', ticket.putUrl, body);
+    await storage('PUT', ticket.putUrl, body, onProgress);
     return ticket.id;
   }
 
   const client: CloudClient = {
     slots: () => call<Slots>('GET', '/api/slots'),
 
-    async uploadBackup(slot, info, body, sha256) {
+    async uploadBackup(slot, info, body, sha256, onProgress) {
       const answer = await call<UploadTicket | ExistingUpload>('POST', '/api/uploads', {
         kind: 'backup', size: sizeOf(body), sha256, slot,
       });
       if ('existing' in answer) return { backup: answer.existing, alreadyThere: true };
-      await storage('PUT', answer.putUrl, body);
+      await storage('PUT', answer.putUrl, body, onProgress);
       const meta = await info;
       const backup = await call<BackupDto>('POST', `/api/backups/${encodeURIComponent(answer.id)}/confirm`, {
         slot,
@@ -244,8 +266,8 @@ export function createCloudClient(opts: CloudClientOptions): CloudClient {
       return bytes;
     },
 
-    async saveMerge(file, meta, sha256) {
-      const id = await upload('merge', file, sha256);
+    async saveMerge(file, meta, sha256, onProgress) {
+      const id = await upload('merge', file, sha256, onProgress);
       return call<SavedMerge>('POST', `/api/merges/${encodeURIComponent(id)}/confirm`, meta);
     },
 

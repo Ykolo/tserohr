@@ -115,6 +115,15 @@
   color: var(--fainter);
 }
 
+/* Une petite icône devant un texte ; elle ne rétrécit pas s'il passe à la ligne. */
+.withIcon {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.withIcon > svg { flex: none; }
+.entryItems.withIcon { white-space: nowrap; }
+
 /* ——— Accueil ——— */
 
 .slots {
@@ -382,6 +391,7 @@
 }
 
 .entryStats {
+  align-items: center;
   display: flex;
   gap: 14px;
 }
@@ -436,16 +446,6 @@
 
 /* --- Compte : onglet du bas, et écran de connexion --- */
 
-.accountLink {
-  flex: none;
-  padding: 4px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  text-decoration: underline;
-}
-.accountLink:not(:disabled):hover { color: var(--inkSoft); }
-.accountLink:disabled { opacity: 0.5; }
 
 /* Liens légaux : tout en bas, sous les onglets. */
 .legalFooter {
@@ -617,6 +617,12 @@
   justify-content: space-between;
   gap: 8px;
   padding: 6px 4px 0;
+}
+/* La corbeille touche le bord droit : son infobulle s'aligne dessus au lieu d'en déborder. */
+.cloudRow [data-tip]::after {
+  left: auto;
+  right: 0;
+  transform: none;
 }
 .cloudText {
   min-width: 0;

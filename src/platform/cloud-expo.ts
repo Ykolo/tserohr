@@ -11,6 +11,7 @@ import { Platform } from 'react-native';
 
 import { API_URL, cloudHeaders } from '../auth-client';
 import { createCloudClient } from '../cloud/client';
+import { logInfo } from '../errors';
 
 /** « iPhone », « iPad », « Android » : d'où part un dépôt, pour l'afficher ailleurs. */
 export function deviceLabel(): string {
@@ -26,5 +27,6 @@ export const cloud = createCloudClient({
   // Le cookie vient du trousseau par `headers` ; celui de la pile réseau
   // native ne doit pas s'y ajouter.
   credentials: 'omit',
+  onTiming: (what, ms) => logInfo('synchronisation', `${what} — ${ms} ms`),
   uploadedFrom: deviceLabel(),
 });

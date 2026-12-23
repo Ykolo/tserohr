@@ -5,7 +5,7 @@
 'use client';
 
 import { REGEXP_ONLY_DIGITS } from 'input-otp';
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, type LucideIcon } from 'lucide-react';
 import { useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
 
 import { OTP_LENGTH } from '@core/account-flow';
@@ -24,13 +24,19 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 interface ButtonProps {
   label: ReactNode;
+  /** Icône décorative, devant le libellé. */
+  icon?: LucideIcon;
   onClick?: () => void;
   disabled?: boolean;
 }
 
+function ButtonContent({ label, icon: Icon }: Pick<ButtonProps, 'label' | 'icon'>) {
+  return <>{Icon && <Icon size={18} aria-hidden />}{label}</>;
+}
+
 /** `submit` dans un formulaire, pour que la touche Entrée le valide. */
-export function PrimaryButton({ label, onClick, disabled, type = 'button' }: ButtonProps & { type?: 'button' | 'submit' }) {
-  return <button type={type} className={s.primary} onClick={onClick} disabled={disabled}>{label}</button>;
+export function PrimaryButton({ label, icon, onClick, disabled, type = 'button' }: ButtonProps & { type?: 'button' | 'submit' }) {
+  return <button type={type} className={s.primary} onClick={onClick} disabled={disabled}><ButtonContent label={label} icon={icon} /></button>;
 }
 
 /** Champ de formulaire avec son libellé. */
@@ -48,15 +54,15 @@ export function TextField({ label, hint, ...input }: {
   );
 }
 
-export function SecondaryButton({ label, onClick, disabled }: ButtonProps) {
-  return <button type="button" className={s.secondary} onClick={onClick} disabled={disabled}>{label}</button>;
+export function SecondaryButton({ label, icon, onClick, disabled }: ButtonProps) {
+  return <button type="button" className={s.secondary} onClick={onClick} disabled={disabled}><ButtonContent label={label} icon={icon} /></button>;
 }
 
 /** Action irréversible (« Supprimer définitivement »). `submit` dans un formulaire. */
-export function DangerButton({ label, onClick, disabled, type = 'button' }: ButtonProps & {
+export function DangerButton({ label, icon, onClick, disabled, type = 'button' }: ButtonProps & {
   type?: 'button' | 'submit';
 }) {
-  return <button type={type} className={s.danger} onClick={onClick} disabled={disabled}>{label}</button>;
+  return <button type={type} className={s.danger} onClick={onClick} disabled={disabled}><ButtonContent label={label} icon={icon} /></button>;
 }
 
 /**
@@ -127,12 +133,12 @@ export function PasswordField({ label, hint, error, ...input }: {
   );
 }
 
-export function DashedButton({ label, onClick, disabled }: ButtonProps) {
-  return <button type="button" className={s.dashed} onClick={onClick} disabled={disabled}>{label}</button>;
+export function DashedButton({ label, icon, onClick, disabled }: ButtonProps) {
+  return <button type="button" className={s.dashed} onClick={onClick} disabled={disabled}><ButtonContent label={label} icon={icon} /></button>;
 }
 
 /** Lien souligné : « Terminer sans enregistrer ». `end` l'aligne à droite, sous un champ. */
-export function TextButton({ label, onClick, disabled, align = 'center' }: ButtonProps & { align?: 'center' | 'end' }) {
+export function TextButton({ label, onClick, disabled, align = 'center' }: Omit<ButtonProps, 'icon'> & { align?: 'center' | 'end' }) {
   return (
     <button type="button" className={align === 'end' ? `${s.text} ${s.textEnd}` : s.text} onClick={onClick} disabled={disabled}>
       {label}
