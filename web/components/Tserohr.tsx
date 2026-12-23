@@ -35,7 +35,7 @@ import { MyAccountScreen } from './MyAccountScreen';
 import { HistoryScreen } from './HistoryScreen';
 import { HomeScreen, type CloudLine } from './HomeScreen';
 import s from './screens.module.css';
-import { SummaryScreen, type CloudSave } from './SummaryScreen';
+import { SummaryScreen, uploadLabel, type CloudSave } from './SummaryScreen';
 
 type Slot = 'a' | 'b';
 type Tab = 'merge' | 'history' | 'account';
@@ -285,7 +285,8 @@ export function Tserohr() {
   const consent = useConsent(cloud, userId, reportError);
   /** La sauvegarde du compte qui correspond au fichier affiché dans chaque emplacement. */
   const [remote, setRemote] = useState<Record<Slot, BackupDto | null>>(NO_REMOTE);
-  const [uploading, setUploading] = useState<Record<Slot, boolean>>({ a: false, b: false });
+  /** Envoi en cours par emplacement : `ratio` manque tant que rien n'est parti. */
+  const [uploading, setUploading] = useState<Record<Slot, { ratio?: number } | null>>({ a: null, b: null });
   const [keepInAccount, setKeepInAccount] = useState(true);
   /**
    * Numéro du dernier choix par emplacement : un envoi qui se termine après un
@@ -335,7 +336,7 @@ export function Tserohr() {
    * seule la confirmation attend les compteurs (`info`).
    */
   const keepRemotely = useCallback(async (slot: Slot, picked: File, info: Promise<BackupInfo>, pick: number) => {
-    setUploading((u) => ({ ...u, [slot]: true }));
+    setUploading((u) => ({ ...u, [slot]: {} }));
     try {
       const bytes = new Uint8Array(await picked.arrayBuffer());
       // Un fichier qui n'est pas une sauvegarde ne part pas : la lecture, elle,
@@ -346,7 +347,9 @@ export function Tserohr() {
         return;
       }
       const sha256 = await sha256Web(bytes);
-      const { backup: dto, alreadyThere: known } = await cloud.uploadBackup(slot, info, picked, sha256);
+      const { backup: dto, alreadyThere: known } = await cloud.uploadBackup(slot, info, picked, sha256, (ratio) => {
+        if (picks.current[slot] === pick) setUploading((u) => ({ ...u, [slot]: { ratio } }));
+      });
       if (known) alreadyThere.current.add(dto.id);
       if (picks.current[slot] === pick) setRemote((r) => ({ ...r, [slot]: dto }));
       logInfo('synchronisation', `${dto.name} déposé en ${slot.toUpperCase()}`);
@@ -355,7 +358,7 @@ export function Tserohr() {
       if (err instanceof ReadAborted) return;
       setError(logError(`dépôt dans le compte, emplacement ${slot.toUpperCase()}`, err));
     } finally {
-      if (picks.current[slot] === pick) setUploading((u) => ({ ...u, [slot]: false }));
+      if (picks.current[slot] === pick) setUploading((u) => ({ ...u, [slot]: null }));
     }
   }, []);
 
@@ -363,7 +366,7 @@ export function Tserohr() {
   const pickLocal = useCallback(async (slot: Slot, picked: File) => {
     const pick = ++picks.current[slot];
     setRemote((r) => ({ ...r, [slot]: null }));
-    setUploading((u) => ({ ...u, [slot]: false }));
+    setUploading((u) => ({ ...u, [slot]: null }));
     const meta = userId && consent.given && keepInAccount ? deferred<BackupInfo>() : null;
     if (meta) void keepRemotely(slot, picked, meta.promise, pick);
     const info = await read(slot, {
@@ -390,14 +393,13 @@ export function Tserohr() {
   }, []);
 
   const cloudLine = (slot: Slot): CloudLine | null => {
-    if (uploading[slot]) return { text: 'Envoi vers le compte…' };
+    const sending = uploading[slot];
+    if (sending) return { text: uploadLabel(sending.ratio), sending: true };
     const dto = remote[slot];
     if (!dto) return null;
-    const from = dto.uploadedFrom ? `Déposé depuis ${dto.uploadedFrom}` : 'Dans le compte';
-    const text = `${from} · ${fmt.timeAgo(dto.createdAt)}`;
     // Le fichier choisi était déjà là : rien n'a été renvoyé (YKO-51).
-    const known = alreadyThere.current.has(dto.id) ? `Déjà dans ton compte · ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
-    return { text: known, onRemove: () => void removeRemote(slot) };
+    const from = alreadyThere.current.has(dto.id) ? 'Déjà dans le compte' : dto.uploadedFrom ?? 'Dans le compte';
+    return { text: `${from} · ${fmt.timeAgo(dto.createdAt)}`, onRemove: () => void removeRemote(slot) };
   };
 
   // --- Enregistrement des fusions et historique du compte ---
@@ -414,7 +416,9 @@ export function Tserohr() {
     if (!job) return;
     setCloudSave({ state: 'saving' });
     try {
-      const saved = await cloud.saveMerge(job.file, job.meta, job.sha256);
+      const saved = await cloud.saveMerge(job.file, job.meta, job.sha256, (ratio) => {
+        if (pendingSave.current === job) setCloudSave({ state: 'saving', ratio });
+      });
       if (pendingSave.current !== job) return;
       setCloudSave({ state: 'saved', notes: saved.slotsKept.map(describeKeptSlot), mergeId: saved.id });
       // Le serveur a libéré les emplacements consommés : la page suit. Un

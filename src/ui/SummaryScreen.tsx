@@ -1,4 +1,8 @@
 /** Écran 2 — Récapitulatif : ce que contient le fichier produit, et quoi en faire. */
+import {
+  Bookmark, BookmarkX, BookOpen, Check, CloudCheck, CopyMinus, FileInput, GitMerge, Highlighter, RefreshCw, Save,
+  Share2, StickyNote, TriangleAlert, type LucideIcon,
+} from 'lucide-react-native';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import type { ErrorView } from '../errors';
@@ -26,7 +30,10 @@ function CloudSaveLine({ save }: { save: CloudSave }) {
   if (save.state === 'saved') {
     return (
       <View style={styles.cloudSavedBlock}>
-        <Text style={[styles.cloudSaveText, styles.cloudSaved]}>✓ Enregistré dans ton compte</Text>
+        <View style={styles.cloudSave}>
+          <CloudCheck size={16} color={color.accent} />
+          <Text style={[styles.cloudSaveText, styles.cloudSaved]}>Dans ton compte</Text>
+        </View>
         {save.notes?.map((note) => <Text key={note} style={styles.cloudNote}>{note}</Text>)}
       </View>
     );
@@ -34,12 +41,13 @@ function CloudSaveLine({ save }: { save: CloudSave }) {
   return (
     <View style={styles.cloudSaveError}>
       <ErrorNotice error={save.error} />
-      <SecondaryButton label="Réessayer l’enregistrement" onPress={save.onRetry} />
+      <SecondaryButton icon={RefreshCw} label="Réessayer" onPress={save.onRetry} />
     </View>
   );
 }
 
-function Row({ label, value, dim, last }: {
+function Row({ icon: Icon, label, value, dim, last }: {
+  icon: LucideIcon;
   label: string;
   value: string;
   dim?: boolean;
@@ -47,7 +55,10 @@ function Row({ label, value, dim, last }: {
 }) {
   return (
     <View style={[styles.row, last && styles.rowLast]}>
-      <Text style={styles.rowLabel}>{label}</Text>
+      <View style={styles.rowHead}>
+        <Icon size={16} color={color.muted} />
+        <Text style={styles.rowLabel}>{label}</Text>
+      </View>
       <Text style={[styles.rowValue, dim && styles.rowValueDim]}>{value}</Text>
     </View>
   );
@@ -80,25 +91,25 @@ export function SummaryScreen({
 }: SummaryScreenProps) {
   // Les trois premières lignes sont celles de la maquette ; les suivantes
   // n'apparaissent que lorsqu'elles ont quelque chose à dire.
-  const rows: { label: string; value: string; dim?: boolean }[] = [
-    { label: 'Notes', value: fmt.count(report.totals.notes) },
-    { label: 'Surlignages', value: fmt.count(report.totals.highlights) },
-    { label: 'Favoris', value: fmt.count(report.totals.bookmarks) },
+  const rows: { icon: LucideIcon; label: string; value: string; dim?: boolean }[] = [
+    { icon: StickyNote, label: 'Notes', value: fmt.count(report.totals.notes) },
+    { icon: Highlighter, label: 'Surlignages', value: fmt.count(report.totals.highlights) },
+    { icon: Bookmark, label: 'Favoris', value: fmt.count(report.totals.bookmarks) },
   ];
   if (report.noteConflicts > 0) {
-    rows.push({ label: 'Notes réconciliées', value: fmt.count(report.noteConflicts) });
+    rows.push({ icon: GitMerge, label: 'Notes réconciliées', value: fmt.count(report.noteConflicts) });
   }
   if (report.bookmarksSkipped > 0) {
-    rows.push({ label: 'Favoris sans emplacement', value: fmt.count(report.bookmarksSkipped) });
+    rows.push({ icon: BookmarkX, label: 'Favoris sans emplacement', value: fmt.count(report.bookmarksSkipped) });
   }
-  rows.push({ label: 'Doublons ignorés', value: fmt.count(report.duplicates), dim: true });
+  rows.push({ icon: CopyMinus, label: 'Doublons ignorés', value: fmt.count(report.duplicates), dim: true });
 
   return (
     <View style={styles.root}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={styles.headerTop}>
-            <View style={styles.check}><Text style={styles.checkMark}>✓</Text></View>
+            <View style={styles.check}><Check size={22} color={color.onAccent} /></View>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Fermer le récapitulatif"
@@ -111,7 +122,7 @@ export function SummaryScreen({
           </View>
           <Text style={styles.title}>Fusion terminée</Text>
           <Text style={styles.lead}>
-            Un nouveau fichier a été créé. Vos deux sauvegardes d’origine sont intactes.
+            Tes deux sauvegardes d’origine sont intactes.
           </Text>
         </View>
 
@@ -125,7 +136,7 @@ export function SummaryScreen({
           <Eyebrow>Fichier obtenu</Eyebrow>
           <Text style={styles.outputName}>{fileName}</Text>
           <Text style={styles.outputMeta}>
-            {fmt.size(fileSize)} · prêt à réimporter dans votre bibliothèque
+            {fmt.size(fileSize)} · prêt à restaurer
           </Text>
           {cloudSave && <CloudSaveLine save={cloudSave} />}
         </View>
@@ -135,27 +146,30 @@ export function SummaryScreen({
           qui ne reçoit pas ce fichier réintroduira son ancien état à sa
           prochaine sauvegarde. Le dire ici évite de perdre la fusion.
         */}
-        <Text style={styles.caution}>
-          À restaurer sur les deux appareils. Celui qui garde son ancienne sauvegarde
-          la réintroduira lors de sa prochaine sauvegarde.
-        </Text>
+        <View style={styles.cautionRow}>
+          <TriangleAlert size={16} color={color.fainter} />
+          <Text style={styles.caution}>
+            À restaurer sur les deux appareils, sinon l’ancien état reviendra à la prochaine sauvegarde.
+          </Text>
+        </View>
       </ScrollView>
 
       <View style={styles.footer}>
         {error && <ErrorNotice error={error} onDismiss={onDismissError} />}
         {status && !error && <Text style={styles.status}>{status}</Text>}
-        <PrimaryButton label="Enregistrer le fichier" onPress={onSave} disabled={busy} />
+        <PrimaryButton icon={Save} label="Enregistrer" onPress={onSave} disabled={busy} />
         {/*
           L'ouverture passe par le sélecteur du système : c'est lui, et non
           nous, qui sait quelles apps acceptent un `.jwlibrary`. D'où un
           libellé qui nomme la destination attendue, et une confirmation qui
           rappelle ensuite le chemin à suivre dans JW Library.
         */}
-        <SecondaryButton label="Ouvrir dans JW Library" onPress={onOpenInJwLibrary} disabled={busy} />
-        <SecondaryButton label="Partager" onPress={onShare} disabled={busy} />
+        <SecondaryButton icon={BookOpen} label="Ouvrir dans JW Library" onPress={onOpenInJwLibrary} disabled={busy} />
+        <SecondaryButton icon={Share2} label="Partager" onPress={onShare} disabled={busy} />
         {cloudSave?.state === 'saved' && cloudSave.mergeId && onPromote && (
           <SecondaryButton
-            label="Utiliser comme nouveau A"
+            icon={FileInput}
+            label="Utiliser comme A"
             onPress={() => onPromote(cloudSave.mergeId!)}
             disabled={busy}
           />
@@ -183,7 +197,7 @@ export function SummaryScreen({
 
 const styles = StyleSheet.create({
   cloudSave: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 },
-  cloudSaveText: { fontFamily: font.sans, fontSize: 13, color: color.muted, marginTop: 6 },
+  cloudSaveText: { fontFamily: font.sans, fontSize: 13, color: color.muted },
   cloudSaved: { fontFamily: font.sansMedium, color: color.accent },
   cloudSaveError: { gap: 10, marginTop: 10 },
   cloudSavedBlock: { gap: 4 },
@@ -198,7 +212,6 @@ const styles = StyleSheet.create({
     width: 44, height: 44, borderRadius: 14,
     backgroundColor: color.accent, alignItems: 'center', justifyContent: 'center',
   },
-  checkMark: { fontFamily: font.sansSemi, fontSize: 20, color: color.onAccent },
   close: {
     width: 36, height: 36, borderRadius: 18,
     borderWidth: 1, borderColor: color.outline,
@@ -217,6 +230,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: color.divider,
   },
   rowLast: { borderBottomWidth: 0 },
+  rowHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   rowLabel: { fontFamily: font.sans, fontSize: 15, color: color.inkSoft },
   rowValue: { fontFamily: font.sansSemi, fontSize: 15, color: color.ink },
   rowValueDim: { color: color.faint },
@@ -231,8 +245,9 @@ const styles = StyleSheet.create({
   outputName: { fontFamily: font.sansSemi, fontSize: 16, color: color.ink },
   outputMeta: { fontFamily: font.sans, fontSize: 13, color: color.muted },
 
+  cautionRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 16 },
   caution: {
-    marginTop: 16,
+    flexShrink: 1,
     fontFamily: font.sans, fontSize: 13, lineHeight: 18, color: color.fainter,
   },
 

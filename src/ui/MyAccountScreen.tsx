@@ -7,6 +7,7 @@
  * le compte qu'une fois les fichiers effacés. `Alert` ne convient pas : il ne
  * sait pas demander un mot de passe sur Android.
  */
+import { Cloud, CloudOff, LogOut, Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, View,
@@ -38,23 +39,26 @@ export function MyAccountScreen({ email, busy, onBack, onSignOut, onDeleted, con
         <Eyebrow>Compte Tserohr</Eyebrow>
         <Text style={text.title}>Mon compte</Text>
         <Text style={text.lead}>
-          Connecté en tant que <Text style={styles.email}>{email}</Text>.
+          <Text style={styles.email}>{email}</Text>
         </Text>
       </View>
 
       <View style={styles.actions}>
-        <SecondaryButton label="Se déconnecter" onPress={onSignOut} disabled={busy} />
+        <SecondaryButton icon={LogOut} label="Se déconnecter" onPress={onSignOut} disabled={busy} />
         <TextLink label="Retour" onPress={onBack} disabled={busy} />
       </View>
 
       {consented && <WithdrawConsent busy={busy} onWithdraw={onWithdraw} />}
 
       <View style={styles.dangerZone}>
-        <Text style={styles.dangerTitle} accessibilityRole="header">Supprimer mon compte</Text>
+        <View style={styles.titleRow}>
+          <Trash2 size={18} color={color.danger} />
+          <Text style={styles.dangerTitle} accessibilityRole="header">Supprimer mon compte</Text>
+        </View>
         <Text style={styles.note}>
-          Efface le compte, les sauvegardes déposées et les fusions enregistrées. Définitif.
+          Efface le compte, ses sauvegardes et ses fusions. Définitif.
         </Text>
-        <DangerButton solid label="Supprimer mon compte" onPress={() => setConfirming(true)} disabled={busy} />
+        <DangerButton solid icon={Trash2} label="Supprimer" onPress={() => setConfirming(true)} disabled={busy} />
       </View>
 
       <DeleteDialog
@@ -94,22 +98,25 @@ function WithdrawConsent({ busy, onWithdraw }: { busy: boolean; onWithdraw: () =
 
   return (
     <View style={styles.dangerZone}>
-      <Text style={styles.sectionTitle} accessibilityRole="header">Fichiers gardés dans le compte</Text>
+      <View style={styles.titleRow}>
+        <Cloud size={18} color={color.inkSoft} />
+        <Text style={styles.sectionTitle} accessibilityRole="header">Fichiers dans le compte</Text>
+      </View>
       <Text style={styles.note}>
-        Tu as accepté que tes sauvegardes et tes fusions soient stockées dans ton compte. Retirer cet accord les efface
-        toutes du serveur ; le compte, lui, reste.
+        Retirer ton accord efface tes sauvegardes et tes fusions du serveur. Le compte reste.
       </Text>
       {asking ? (
         <>
           <DangerButton
-            label={working ? 'Effacement…' : 'Retirer et effacer mes fichiers'}
+            icon={Trash2}
+            label={working ? 'Effacement…' : 'Retirer et tout effacer'}
             onPress={() => void confirm()}
             disabled={busy || working}
           />
           <TextLink label="Annuler" onPress={() => setAsking(false)} disabled={working} />
         </>
       ) : (
-        <SecondaryButton label="Retirer mon accord" onPress={() => setAsking(true)} disabled={busy} />
+        <SecondaryButton icon={CloudOff} label="Retirer mon accord" onPress={() => setAsking(true)} disabled={busy} />
       )}
       {error && <ErrorNotice error={error} onDismiss={() => setError(null)} />}
     </View>
@@ -165,18 +172,19 @@ function DeleteDialog({ visible, email, onCancel, onDeleted }: {
           <ScrollView contentContainerStyle={styles.dialogBody} keyboardShouldPersistTaps="handled">
             <Text style={styles.dialogTitle} accessibilityRole="header">Supprimer ton compte ?</Text>
             <Text style={text.lead}>
-              Le compte <Text style={styles.email}>{email}</Text> sera supprimé, avec tout ce qu’il garde sur le serveur :
+              Seront effacés du serveur, définitivement :
             </Text>
             <View style={styles.list}>
-              <Text style={styles.item}>•  les sauvegardes déposées dans les emplacements A et B ;</Text>
-              <Text style={styles.item}>•  toutes les fusions enregistrées dans l’historique du compte.</Text>
+              <Text style={styles.item}>•  le compte <Text style={styles.email}>{email}</Text> ;</Text>
+              <Text style={styles.item}>•  les sauvegardes A et B ;</Text>
+              <Text style={styles.item}>•  l’historique des fusions.</Text>
             </View>
             <Text style={styles.note}>
-              Les fichiers déjà enregistrés sur ton téléphone ne sont pas touchés. La suppression est définitive.
+              Les fichiers sur ton téléphone ne sont pas touchés.
             </Text>
 
             <PasswordField
-              label="Mot de passe, pour confirmer"
+              label="Mot de passe"
               value={password}
               onChangeText={setPassword}
               autoComplete="current-password"
@@ -188,6 +196,7 @@ function DeleteDialog({ visible, email, onCancel, onDeleted }: {
             {error && <ErrorNotice error={error} onDismiss={() => setError(null)} />}
 
             <DangerButton
+              icon={Trash2}
               label={busy ? 'Suppression…' : 'Supprimer définitivement'}
               onPress={() => void submit()}
               disabled={busy || !password}
@@ -212,6 +221,7 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: color.border,
   },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   dangerTitle: { fontFamily: font.sansSemi, fontSize: 15, color: color.danger },
   sectionTitle: { fontFamily: font.sansSemi, fontSize: 15, color: color.inkSoft },
   note: { fontFamily: font.sans, fontSize: 14, lineHeight: 20, color: color.muted },

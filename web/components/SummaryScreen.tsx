@@ -1,6 +1,11 @@
 /** Écran 2 — Récapitulatif : ce que contient le fichier produit, et quoi en faire. */
 'use client';
 
+import {
+  Bookmark, BookmarkX, Check, CloudCheck, CopyMinus, Download, FileInput, GitMerge, Highlighter, RefreshCw, Share2,
+  StickyNote, TriangleAlert, type LucideIcon,
+} from 'lucide-react';
+
 import type { ErrorView } from '@core/errors';
 import * as fmt from '@core/format';
 import type { MergeReport } from '@core/merge';
@@ -29,20 +34,27 @@ export interface SummaryScreenProps {
 }
 
 export type CloudSave =
-  | { state: 'saving' }
+  /** `ratio` : part du fichier déjà envoyée, une fois l'envoi commencé. */
+  | { state: 'saving'; ratio?: number }
   /** `notes` : les emplacements laissés en place (voir `describeKeptSlot`). */
   | { state: 'saved'; notes?: string[]; mergeId?: string }
   | { state: 'error'; error: ErrorView; onRetry: () => void };
 
+/** « Préparation… », « Envoi 42 % », puis « Finalisation… » quand tout est parti. */
+export function uploadLabel(ratio?: number): string {
+  if (ratio === undefined) return 'Préparation…';
+  return ratio < 1 ? `Envoi ${fmt.percent(ratio)}` : 'Finalisation…';
+}
+
 /** Où en est l'enregistrement de la fusion dans le compte. */
 function CloudSaveLine({ save }: { save: CloudSave }) {
   if (save.state === 'saving') {
-    return <p className={s.cloudSave}><Spinner /> Enregistrement dans ton compte…</p>;
+    return <p className={s.cloudSave}><Spinner /> {uploadLabel(save.ratio)}</p>;
   }
   if (save.state === 'saved') {
     return (
       <>
-        <p className={`${s.cloudSave} ${s.cloudSaved}`}>✓ Enregistré dans ton compte</p>
+        <p className={`${s.cloudSave} ${s.cloudSaved}`}><CloudCheck size={16} aria-hidden />Dans ton compte</p>
         {save.notes?.map((note) => <p key={note} className={s.cloudNote}>{note}</p>)}
       </>
     );
@@ -50,7 +62,7 @@ function CloudSaveLine({ save }: { save: CloudSave }) {
   return (
     <div className={s.cloudSaveError}>
       <ErrorNotice error={save.error} />
-      <SecondaryButton label="Réessayer l’enregistrement" onClick={save.onRetry} />
+      <SecondaryButton icon={RefreshCw} label="Réessayer" onClick={save.onRetry} />
     </div>
   );
 }
@@ -60,25 +72,25 @@ export function SummaryScreen({
 }: SummaryScreenProps) {
   // Les trois premières lignes sont celles de la maquette ; les suivantes
   // n'apparaissent que lorsqu'elles ont quelque chose à dire.
-  const rows: { label: string; value: string; dim?: boolean }[] = [
-    { label: 'Notes', value: fmt.count(report.totals.notes) },
-    { label: 'Surlignages', value: fmt.count(report.totals.highlights) },
-    { label: 'Favoris', value: fmt.count(report.totals.bookmarks) },
+  const rows: { icon: LucideIcon; label: string; value: string; dim?: boolean }[] = [
+    { icon: StickyNote, label: 'Notes', value: fmt.count(report.totals.notes) },
+    { icon: Highlighter, label: 'Surlignages', value: fmt.count(report.totals.highlights) },
+    { icon: Bookmark, label: 'Favoris', value: fmt.count(report.totals.bookmarks) },
   ];
   if (report.noteConflicts > 0) {
-    rows.push({ label: 'Notes réconciliées', value: fmt.count(report.noteConflicts) });
+    rows.push({ icon: GitMerge, label: 'Notes réconciliées', value: fmt.count(report.noteConflicts) });
   }
   if (report.bookmarksSkipped > 0) {
-    rows.push({ label: 'Favoris sans emplacement', value: fmt.count(report.bookmarksSkipped) });
+    rows.push({ icon: BookmarkX, label: 'Favoris sans emplacement', value: fmt.count(report.bookmarksSkipped) });
   }
-  rows.push({ label: 'Doublons ignorés', value: fmt.count(report.duplicates), dim: true });
+  rows.push({ icon: CopyMinus, label: 'Doublons ignorés', value: fmt.count(report.duplicates), dim: true });
 
   return (
     <div className={s.screen}>
       <div className={s.scroll}>
         <header className={s.header}>
           <div className={s.headerTop}>
-            <span className={s.check} aria-hidden>✓</span>
+            <span className={s.check} aria-hidden><Check size={22} /></span>
             <button
               type="button"
               className={s.close}
@@ -90,13 +102,13 @@ export function SummaryScreen({
             </button>
           </div>
           <h1 className={`${s.title} ${s.summaryTitle}`}>Fusion terminée</h1>
-          <p className={s.lead}>Un nouveau fichier a été créé. Vos deux sauvegardes d’origine sont intactes.</p>
+          <p className={s.lead}>Tes deux sauvegardes d’origine sont intactes.</p>
         </header>
 
         <Card className={s.table}>
           {rows.map((row) => (
             <div key={row.label} className={s.row}>
-              <span className={s.rowLabel}>{row.label}</span>
+              <span className={`${s.rowLabel} ${s.withIcon}`}><row.icon size={16} aria-hidden />{row.label}</span>
               <span className={`${s.rowValue} ${row.dim ? s.rowValueDim : ''}`}>{row.value}</span>
             </div>
           ))}
@@ -105,7 +117,7 @@ export function SummaryScreen({
         <div className={s.output}>
           <Eyebrow>Fichier obtenu</Eyebrow>
           <p className={s.outputName}>{fileName}</p>
-          <p className={s.meta}>{fmt.size(fileSize)} · prêt à réimporter dans votre bibliothèque</p>
+          <p className={s.meta}>{fmt.size(fileSize)} · prêt à restaurer</p>
           {cloudSave && <CloudSaveLine save={cloudSave} />}
         </div>
 
@@ -114,19 +126,20 @@ export function SummaryScreen({
           qui ne reçoit pas ce fichier réintroduira son ancien état à sa
           prochaine sauvegarde. Le dire ici évite de perdre la fusion.
         */}
-        <p className={s.caution}>
-          À restaurer sur les deux appareils. Celui qui garde son ancienne sauvegarde
-          la réintroduira lors de sa prochaine sauvegarde.
+        <p className={`${s.caution} ${s.withIcon}`}>
+          <TriangleAlert size={16} aria-hidden />
+          À restaurer sur les deux appareils, sinon l’ancien état reviendra à la prochaine sauvegarde.
         </p>
       </div>
 
       <div className={s.footer}>
         {error && <ErrorNotice error={error} onDismiss={onDismissError} />}
-        <PrimaryButton label="Télécharger le fichier" onClick={onDownload} disabled={busy} />
-        {onShare && <SecondaryButton label="Partager" onClick={onShare} disabled={busy} />}
+        <PrimaryButton icon={Download} label="Télécharger" onClick={onDownload} disabled={busy} />
+        {onShare && <SecondaryButton icon={Share2} label="Partager" onClick={onShare} disabled={busy} />}
         {cloudSave?.state === 'saved' && cloudSave.mergeId && onPromote && (
           <SecondaryButton
-            label="Utiliser comme nouveau A"
+            icon={FileInput}
+            label="Utiliser comme A"
             onClick={() => onPromote(cloudSave.mergeId!)}
             disabled={busy}
           />

@@ -24,6 +24,7 @@
   width: 100%;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   padding-inline: 16px;
   transition: background-color 120ms, border-color 120ms, opacity 120ms;
 }

@@ -5,6 +5,9 @@
 'use client';
 
 import { createCloudClient } from '@core/cloud/client';
+import { logInfo } from '@core/errors';
+
+import { putWithProgress } from './upload';
 
 /** « Chrome sur Windows », « Safari sur iPhone » : d'où part un dépôt, pour l'afficher ailleurs. */
 export function browserLabel(ua = typeof navigator === 'undefined' ? '' : navigator.userAgent): string {
@@ -27,5 +30,7 @@ export const cloud = createCloudClient({
   baseUrl: '',
   // Lié à `window` : appelé détaché, `fetch` lève « Illegal invocation ».
   fetch: (input, init) => fetch(input, init),
+  put: putWithProgress,
+  onTiming: (what, ms) => logInfo('synchronisation', `${what} — ${ms} ms`),
   uploadedFrom: browserLabel(),
 });

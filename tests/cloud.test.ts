@@ -366,6 +366,46 @@ describe('erreurs', () => {
   });
 });
 
+describe('envoi suivi', () => {
+  test('`put` remplace `fetch` vers le stockage, et l’avancement remonte', async () => {
+    const server = fakeServer();
+    const timings: string[] = [];
+    const client = createCloudClient({
+      baseUrl: API,
+      fetch: server.fetch,
+      headers: () => ({ cookie: SESSION }),
+      put: async (url, body, onProgress) => {
+        onProgress?.(0.5);
+        const res = await server.fetch(url, { method: 'PUT', body: body as BodyInit });
+        onProgress?.(1);
+        return res;
+      },
+      onTiming: (what) => timings.push(what),
+    });
+    const ratios: number[] = [];
+    const meta = { name: 'x.jwlibrary', deviceName: 'iPad', createdAt: '2026-01-01', counts: null };
+    await client.uploadBackup('a', meta, new Uint8Array(4), 'abc', (r) => ratios.push(r));
+    expect(ratios).toEqual([0.5, 1]);
+    expect(timings).toEqual([
+      'POST /api/uploads → 201', 'PUT stockage (4 octets) → 200', 'POST /api/backups/id1/confirm → 200',
+    ]);
+  });
+
+  test('un refus du stockage par `put` remonte en CloudError', async () => {
+    const server = fakeServer();
+    const client = createCloudClient({
+      baseUrl: API,
+      fetch: server.fetch,
+      headers: () => ({ cookie: SESSION }),
+      put: async () => new Response('<Error/>', { status: 403 }),
+    });
+    const meta = { name: 'x.jwlibrary', deviceName: 'iPad', createdAt: '2026-01-01', counts: null };
+    const err = await client.uploadBackup('a', meta, new Uint8Array(4), 'abc').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(CloudError);
+    expect((err as CloudError).status).toBe(403);
+  });
+});
+
 describe('describeKeptSlot', () => {
   test('nomme l’emplacement et l’appareil', () => {
     const backup = { uploadedFrom: 'iPhone' } as BackupDto;

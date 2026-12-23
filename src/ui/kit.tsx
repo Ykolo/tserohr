@@ -8,7 +8,7 @@ import {
   type StyleProp, type TextInputProps, type TextStyle, type ViewStyle,
 } from 'react-native';
 
-import { Eye, EyeOff } from 'lucide-react-native';
+import { Eye, EyeOff, type LucideIcon } from 'lucide-react-native';
 
 import type { ErrorView } from '../errors';
 import { color, font, radius, shadow, text } from '../theme';
@@ -25,8 +25,17 @@ export function Card({ children, style }: { children: ReactNode; style?: StylePr
   return <View style={[styles.card, style]}>{children}</View>;
 }
 
-function Button({ label, onPress, disabled, base, pressed, labelStyle }: {
+interface ButtonProps {
   label: ReactNode;
+  /** Icône décorative, devant le libellé, de la même couleur que lui. */
+  icon?: LucideIcon;
+  onPress?: () => void;
+  disabled?: boolean;
+}
+
+function Button({ label, icon: Icon, onPress, disabled, base, pressed, labelStyle }: {
+  label: ReactNode;
+  icon?: LucideIcon;
   onPress?: () => void;
   disabled?: boolean;
   base: StyleProp<ViewStyle>;
@@ -39,14 +48,15 @@ function Button({ label, onPress, disabled, base, pressed, labelStyle }: {
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed: isDown }) => [base, isDown && pressed, disabled && styles.disabled]}
+      style={({ pressed: isDown }) => [base, Icon && styles.withIcon, isDown && pressed, disabled && styles.disabled]}
     >
+      {Icon && <Icon size={18} color={StyleSheet.flatten(labelStyle)?.color as string | undefined} />}
       {typeof label === 'string' ? <Text style={labelStyle}>{label}</Text> : label}
     </Pressable>
   );
 }
 
-export function PrimaryButton(props: { label: ReactNode; onPress?: () => void; disabled?: boolean }) {
+export function PrimaryButton(props: ButtonProps) {
   return (
     <Button
       {...props}
@@ -57,7 +67,7 @@ export function PrimaryButton(props: { label: ReactNode; onPress?: () => void; d
   );
 }
 
-export function SecondaryButton(props: { label: ReactNode; onPress?: () => void; disabled?: boolean }) {
+export function SecondaryButton(props: ButtonProps) {
   return (
     <Button
       {...props}
@@ -72,12 +82,7 @@ export function SecondaryButton(props: { label: ReactNode; onPress?: () => void;
  * Action irréversible (« Supprimer définitivement »). `solid` : fond rouge
  * plein, pour le bouton qui ouvre la confirmation au bas de « Mon compte ».
  */
-export function DangerButton({ solid, ...props }: {
-  label: ReactNode;
-  onPress?: () => void;
-  disabled?: boolean;
-  solid?: boolean;
-}) {
+export function DangerButton({ solid, ...props }: ButtonProps & { solid?: boolean }) {
   return (
     <Button
       {...props}
@@ -113,7 +118,7 @@ export function IconButton({ label, icon, onPress, disabled }: {
   );
 }
 
-export function DashedButton(props: { label: ReactNode; onPress?: () => void; disabled?: boolean }) {
+export function DashedButton(props: ButtonProps) {
   return (
     <Button
       {...props}
@@ -366,6 +371,7 @@ const styles = StyleSheet.create({
   },
 
   disabled: { opacity: 0.5 },
+  withIcon: { flexDirection: 'row', gap: 8 },
 
   link: {
     fontFamily: font.sansMedium,

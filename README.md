@@ -102,6 +102,7 @@ le site lancé par `bun run dev -H 0.0.0.0` (l'option va à `next dev`).
 | `web/components/Tserohr.tsx` | Le pendant d'`App.tsx` : lecture, fusion, téléchargement, partage |
 | `web/components/` | Les trois écrans et leurs briques, en HTML + CSS Modules |
 | `web/lib/sqlite-wasm.ts` | `SqliteHost` + SHA-256 pour le navigateur |
+| `web/lib/upload.ts` | Envoi vers R2 avec son avancement (`XMLHttpRequest`) |
 | `web/lib/history.ts` | Historique des fusions, en `localStorage` ; fichiers produits en IndexedDB |
 | `web/scripts/copy-sqlite.ts` | Pose SQLite WebAssembly dans `public/sqlite/` avant `dev` et `build` |
 | `web/prisma/schema.prisma` | Comptes (Better Auth), sauvegardes déposées et fusions : métadonnées seulement, les fichiers vivent dans R2 |
