@@ -26,6 +26,7 @@ import { signOut, useSession } from '@/lib/auth-client';
 import { describeAuthError } from '@core/auth-errors';
 import { cloud } from '@/lib/cloud';
 import { notify } from '@/lib/notify';
+import { canShareFile, openFile } from '@/lib/open-file';
 import { addToHistory, loadFile, loadHistory, storedFiles, storeFile, type HistoryEntry } from '@/lib/history';
 import { sha256Web, wasmHost } from '@/lib/sqlite-wasm';
 
@@ -120,7 +121,6 @@ function outputName(): string {
   return `Fusion_${new Date().toISOString().slice(0, 10)}.jwlibrary`;
 }
 
-/** Vrai si le navigateur sait partager un fichier (menu de partage du téléphone). */
 /** Fait télécharger un fichier par le navigateur. */
 function triggerDownload(file: Blob, name: string): void {
   const url = URL.createObjectURL(file);
@@ -132,15 +132,6 @@ function triggerDownload(file: Blob, name: string): void {
   // l'interromprait sur certains navigateurs, d'où le délai.
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
-
-function canShareFiles(file: File): boolean {
-  try {
-    return typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
-  } catch {
-    return false;
-  }
-}
-
 
 export function Tserohr() {
   const [tab, setTab] = useState<Tab>('merge');
@@ -168,6 +159,8 @@ export function Tserohr() {
 
   const [result, setResult] = useState<MergeResult | null>(null);
   const [shareable, setShareable] = useState(false);
+  /** Le fichier est sorti du site : l'écran de fin rappelle comment le restaurer. */
+  const [showSteps, setShowSteps] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   /**
    * Une action a réussi : un toast, et `status`, que l'écran de fin lit pour
@@ -552,7 +545,7 @@ export function Tserohr() {
 
       const file = new File([merged.file as BlobPart], merged.fileName, { type: 'application/octet-stream' });
       setResult({ report: merged.report, fileName: merged.fileName, file });
-      setShareable(canShareFiles(file));
+      setShareable(canShareFile(file));
 
       const sources = `${fileA.deviceName} ${fmt.dayMonth(fileA.createdAt)}`
         + ` + ${fileB.deviceName} ${fmt.dayMonth(fileB.createdAt)}`;
@@ -605,7 +598,22 @@ export function Tserohr() {
     if (!result) return;
     triggerDownload(result.file, result.fileName);
     announce('Fusion téléchargée', result.fileName);
+    setShowSteps(true);
   }, [result]);
+
+  const openInJw = useCallback(async () => {
+    if (!result) return;
+    setError(null);
+    const outcome = await openFile(result.file);
+    // Même menu refermé : JW Library n'y figurait peut-être pas, et c'est
+    // alors que le chemin à suivre à la main est le plus utile.
+    setShowSteps(true);
+    if (outcome.state === 'refused') {
+      logInfo('ouverture dans JW Library', `partage refusé, téléchargement à la place — ${String(outcome.cause)}`);
+      triggerDownload(result.file, result.fileName);
+      announce('Fusion téléchargée', 'Ce navigateur ne peut pas la transmettre directement à une app.');
+    }
+  }, [result, announce]);
 
   const downloadPast = useCallback(async (entry: HistoryEntry) => {
     setError(null);
@@ -650,6 +658,7 @@ export function Tserohr() {
 
   const closeSummary = useCallback(() => {
     setResult(null);
+    setShowSteps(false);
     setStatus(null);
     setError(null);
   }, []);
@@ -666,6 +675,8 @@ export function Tserohr() {
           error={error}
           onDismissError={() => setError(null)}
           onDownload={download}
+          onOpenInJwLibrary={shareable ? () => void openInJw() : undefined}
+          showSteps={showSteps}
           onShare={shareable ? () => void share() : undefined}
           onClose={closeSummary}
           cloudSave={userId ? cloudSave : null}
