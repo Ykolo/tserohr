@@ -37,8 +37,7 @@ import {
 } from './src/history';
 import { deferred, ReadAborted } from './src/deferred';
 import { mergeBackups, readManifest, type Backup, type ConflictStrategy, type MergeReport } from './src/merge';
-import { openInJwLibrary } from './src/platform/jw-library';
-import { RESTORE_STEPS } from './src/restore';
+import { openInJwLibrary, RESTORE_STEPS } from './src/platform/jw-library';
 import { expoHost, sha256Expo } from './src/platform/sqlite-expo';
 import { overallRatio } from './src/progress';
 import { color, font } from './src/theme';
