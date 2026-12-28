@@ -2,14 +2,13 @@
 'use client';
 
 import {
-  Bookmark, BookmarkX, BookOpen, Check, CloudCheck, CopyMinus, Download, FileInput, GitMerge, Highlighter, RefreshCw,
-  Share2, StickyNote, TriangleAlert, type LucideIcon,
+  Bookmark, BookmarkX, Check, CloudCheck, CopyMinus, Download, FileInput, GitMerge, Highlighter, RefreshCw, Share2,
+  StickyNote, TriangleAlert, type LucideIcon,
 } from 'lucide-react';
 
 import type { ErrorView } from '@core/errors';
 import * as fmt from '@core/format';
 import type { MergeReport } from '@core/merge';
-import { RESTORE_STEPS } from '@core/restore';
 
 import { Card, ErrorNotice, Eyebrow, PrimaryButton, SecondaryButton, Spinner, TextButton } from './kit';
 import s from './screens.module.css';
@@ -25,10 +24,6 @@ export interface SummaryScreenProps {
   error: ErrorView | null;
   /** Absent quand le navigateur ne sait pas partager un fichier. */
   onShare?: () => void;
-  /** Absent dans le même cas : l'ouverture passe par le menu de partage. */
-  onOpenInJwLibrary?: () => void;
-  /** Rappeler comment restaurer, une fois le fichier téléchargé ou transmis. */
-  showSteps: boolean;
   onDismissError: () => void;
   onDownload: () => void;
   onClose: () => void;
@@ -73,8 +68,7 @@ function CloudSaveLine({ save }: { save: CloudSave }) {
 }
 
 export function SummaryScreen({
-  report, fileName, fileSize, busy, status, error, onDismissError, onDownload, onShare,
-  onOpenInJwLibrary, showSteps, onClose, cloudSave, onPromote,
+  report, fileName, fileSize, busy, status, error, onDismissError, onDownload, onShare, onClose, cloudSave, onPromote,
 }: SummaryScreenProps) {
   // Les trois premières lignes sont celles de la maquette ; les suivantes
   // n'apparaissent que lorsqu'elles ont quelque chose à dire.
@@ -140,11 +134,7 @@ export function SummaryScreen({
 
       <div className={s.footer}>
         {error && <ErrorNotice error={error} onDismiss={onDismissError} />}
-        {showSteps && <p className={s.meta} role="status">{RESTORE_STEPS}</p>}
         <PrimaryButton icon={Download} label="Télécharger" onClick={onDownload} disabled={busy} />
-        {onOpenInJwLibrary && (
-          <SecondaryButton icon={BookOpen} label="Ouvrir dans JW Library" onClick={onOpenInJwLibrary} disabled={busy} />
-        )}
         {onShare && <SecondaryButton icon={Share2} label="Partager" onClick={onShare} disabled={busy} />}
         {cloudSave?.state === 'saved' && cloudSave.mergeId && onPromote && (
           <SecondaryButton
