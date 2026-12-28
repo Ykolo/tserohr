@@ -23,9 +23,7 @@ import * as IntentLauncher from 'expo-intent-launcher';
 import * as Sharing from 'expo-sharing';
 
 import { AppError, isCancellation, logInfo } from '../errors';
-
-/** Ce que l'utilisateur doit faire une fois dans JW Library. */
-export const RESTORE_STEPS = 'Dans JW Library : icône nuage › Restaurer une sauvegarde.';
+import { RESTORE_STEPS } from '../restore';
 
 /** `FLAG_GRANT_READ_URI_PERMISSION` — le droit de lire notre fichier, le temps de l'ouvrir. */
 const GRANT_READ = 1;
